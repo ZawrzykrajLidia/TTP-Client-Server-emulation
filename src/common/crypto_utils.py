@@ -1,5 +1,7 @@
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes
+import time, os
 
 
 def generate_rsa_key_pair():
@@ -19,3 +21,13 @@ def generate_rsa_key_pair():
     )
 
     return private_kep_pem, public_key_pem
+
+
+def generate_id(identifier: str):
+    timestamp = str(time.time_ns()).encode("utf-8")
+    random_bytes = os.urandom(16)
+    digest = hashes.Hash(hashes.SHA256())
+    digest.update(identifier.encode("utf-8"))
+    digest.update(timestamp)
+    digest.update(random_bytes)
+    return digest.finalize().hex()
