@@ -1,7 +1,9 @@
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives import hashes
+from cryptography import x509
 import time, os, secrets
+import datetime
 
 
 def generate_rsa_key_pair():
@@ -34,3 +36,43 @@ def generate_id(identifier: str):
 
 def generate_aes_session_key():
     return secrets.token_bytes(32)
+
+def issue_x509_certificate(subject_name: str, subject_public_key_pem: bytes,
+                            issuer_name: str, issuer_private_key_pem: bytes,
+                            password: bytes = b"password"):
+    subject_public_key = serialization.load_pem_public_key(subject_public_key_pem)
+    issuer_private_key = serialization.load_pem_private_key(issuer_private_key_pem, password=password)
+    subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, subject_name)])
+    issuer = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, issuer_name)])
+    
+    cert = x509.CertificateBuilder().subject_name(
+        subject
+    ).issuer_name(
+        issuer
+    ).public_key(
+        subject_public_key
+    ).serial_number(
+        x509.random_serial_number()
+    ).not_valid_before(
+        datetime.datetime.now(datetime.timezone.utc)
+    ).not_valid_after(
+        datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=30)
+    ).add_extension(
+        x509.BasicConstraints(ca=False, path_length=None), critical=True,
+    ).add_extension(
+        x509.KeyUsage(
+            digital_signature=True,
+            content_commitment=False,
+            key_encipherment=True,
+            data_encipherment=False,
+            key_agreement=False,
+            key_cert_sign=False,
+            crl_sign=False,
+            encipher_only=False,
+            decipher_only=False
+        ),
+        critical=True,
+    ).sign(
+        issuer_private_key, hashes.SHA256())
+
+    return cert.public_bytes(serialization.Encoding.PEM)
