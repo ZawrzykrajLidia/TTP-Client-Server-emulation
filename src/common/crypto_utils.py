@@ -1,7 +1,7 @@
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives import hashes
-import time, os
+import time, os, secrets
 
 
 def generate_rsa_key_pair():
@@ -31,3 +31,6 @@ def generate_id(identifier: str):
     digest.update(timestamp)
     digest.update(random_bytes)
     return digest.finalize().hex()
+
+def generate_aes_session_key():
+    return secrets.token_bytes(32)
