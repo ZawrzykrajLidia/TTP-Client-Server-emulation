@@ -88,3 +88,15 @@ def rsa_encrypt(public_key_pem: bytes, data: bytes):
         )
     )
     return ciphertext
+
+def rsa_decrypt(private_key_pem: bytes, ciphertext: bytes, password: bytes = b"password"):
+    private_key_pem = serialization.load_pem_private_key(private_key_pem, password=password)
+    plaintext = private_key_pem.decrypt(
+        ciphertext,
+        padding.OAEP(
+            mgf=padding.MGF1(algorithm=hashes.SHA256()),
+            algorithm=hashes.SHA256(),
+            label=None
+        )
+    )
+    return plaintext
