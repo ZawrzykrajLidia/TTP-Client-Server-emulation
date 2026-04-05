@@ -104,7 +104,7 @@ def rsa_decrypt(private_key_pem: bytes, ciphertext: bytes, password: bytes = b"p
 
 def aes_encrypt(session_key: bytes, plaintext: bytes):
     iv = os.urandom(16)
-    cipher = Cipher(algorithms.AES(session_key), modes.CFB(iv))
+    cipher = Cipher(algorithms.AES(session_key), modes.CBC(iv))
     encryptor = cipher.encryptor()
     padder = padding.PKCS7(algorithms.AES.block_size).padder()
     padded_data = padder.update(plaintext) + padder.finalize()
@@ -114,7 +114,7 @@ def aes_encrypt(session_key: bytes, plaintext: bytes):
 def aes_decrypt(session_key: bytes, ciphertext_with_iv: bytes):
     iv = ciphertext_with_iv[:16]
     ciphertext = ciphertext_with_iv[16:]
-    cipher = Cipher(algorithms.AES(session_key), modes.CFB(iv))
+    cipher = Cipher(algorithms.AES(session_key), modes.CBC(iv))
     decryptor = cipher.decryptor()
     padded_data = decryptor.update(ciphertext) + decryptor.finalize()
     unpadder = padding.PKCS7(algorithms.AES.block_size).unpadder()
