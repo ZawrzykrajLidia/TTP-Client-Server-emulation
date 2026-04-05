@@ -1,6 +1,7 @@
-from cryptography.hazmat.primitives.asymmetric import rsa , padding
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import rsa , padding
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography import x509
 import time, os, secrets
 import datetime
@@ -99,4 +100,23 @@ def rsa_decrypt(private_key_pem: bytes, ciphertext: bytes, password: bytes = b"p
             label=None
         )
     )
+    return plaintext
+
+def aes_encrypt(session_key: bytes, plaintext: bytes):
+    iv = os.urandom(16)
+    cipher = Cipher(algorithms.AES(session_key), modes.CFB(iv))
+    encryptor = cipher.encryptor()
+    padder = padding.PKCS7(algorithms.AES.block_size).padder()
+    padded_data = padder.update(plaintext) + padder.finalize()
+    ciphertext = iv + encryptor.update(padded_data) + encryptor.finalize()
+    return ciphertext
+
+def aes_decrypt(session_key: bytes, ciphertext_with_iv: bytes):
+    iv = ciphertext_with_iv[:16]
+    ciphertext = ciphertext_with_iv[16:]
+    cipher = Cipher(algorithms.AES(session_key), modes.CFB(iv))
+    decryptor = cipher.decryptor()
+    padded_data = decryptor.update(ciphertext) + decryptor.finalize()
+    unpadder = padding.PKCS7(algorithms.AES.block_size).unpadder()
+    plaintext = unpadder.update(padded_data) + unpadder.finalize()
     return plaintext
