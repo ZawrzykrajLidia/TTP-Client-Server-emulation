@@ -1,4 +1,4 @@
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import rsa , padding
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives import hashes
 from cryptography import x509
@@ -76,3 +76,15 @@ def issue_x509_certificate(subject_name: str, subject_public_key_pem: bytes,
         issuer_private_key, hashes.SHA256())
 
     return cert.public_bytes(serialization.Encoding.PEM)
+
+def rsa_encrypt(public_key_pem: bytes, data: bytes):
+    public_key = serialization.load_pem_public_key(public_key_pem)
+    ciphertext = public_key.encrypt(
+        data,
+        padding.OAEP(
+            mgf=padding.MGF1(algorithm=hashes.SHA256()),
+            algorithm=hashes.SHA256(),
+            label=None
+        )
+    )
+    return ciphertext
