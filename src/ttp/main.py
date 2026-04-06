@@ -6,6 +6,9 @@
 # from the Doctor (Client) and the Hospital Database (Server) to handle authentication
 # certificate issuance and session key distribution.
 
+import sys
+import os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import socket
 from common.config import TTP_HOST, TTP_PORT, BUFFER_SIZE
 from common.logger import setup_logger
