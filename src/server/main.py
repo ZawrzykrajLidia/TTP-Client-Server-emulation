@@ -6,6 +6,9 @@
 # from the Doctor (Client) and communicates with the Trusted Third 
 # Party (TTP) to handle service requests, authentication, and secure data exchange.
 
+import sys
+import os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import socket
 from common.config import SERVER_HOST, SERVER_PORT, BUFFER_SIZE
 from common.logger import setup_logger
