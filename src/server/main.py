@@ -8,10 +8,12 @@
 
 import sys
 import os
+import json
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import socket
-from common.config import SERVER_HOST, SERVER_PORT, BUFFER_SIZE
+from common.config import SERVER_HOST, SERVER_PORT, BUFFER_SIZE, TTP_HOST, TTP_PORT
 from common.logger import setup_logger
+from common.crypto_utils import generate_rsa_key_pair, generate_id
 
 ## @var server_logger
 #  @brief Logger instance for the Hospital Server application.
@@ -19,6 +21,35 @@ from common.logger import setup_logger
 #  information into the server log file with exact timestamps.
 server_logger = setup_logger("SERVER", "../../logs/server.log")
 server_logger.info("Starting server...")
+
+server_private_key = None
+server_public_key = None
+server_id = None
+server_certificate = None
+
+def register_with_ttp():
+    global server_private_key, server_public_key, server_id, server_certificate
+
+    server_logger.info("Generating RSA key pair for Server...")
+    server_private_key, server_public_key = generate_rsa_key_pair()
+    server_logger.info("RSA key pair generated successfully.")
+    server_id = generate_id("Hospital Server")
+
+    payload = {
+        "action": "login",
+        "id": server_id,
+        "public_key": server_public_key.decode("utf-8")
+    }
+
+    server_logger.info(f"Connecting to TTP at {TTP_HOST}:{TTP_PORT} for registration...")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client_socket:
+        client_socket.connect((TTP_HOST, TTP_PORT))
+        client_socket.sendall(json.dumps(payload).encode("utf-8"))
+        
+        response = client_socket.recv(BUFFER_SIZE)
+        server_certificate = response
+
+        server_logger.info("Received X.509 certificate from TTP")
 
 def start_server():
     """!
@@ -30,6 +61,13 @@ def start_server():
     configured buffer size, logging the received messages, and sending 
     a basic acknowledgment (ACK).
     """
+    try:
+        register_with_ttp()
+    except ConnectionRefusedError as e:
+        server_logger.error(f"Failed to register with TTP. Details: {e}")
+        return
+
+
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sever_socket:
         sever_socket.bind((SERVER_HOST, SERVER_PORT))
         sever_socket.listen()
