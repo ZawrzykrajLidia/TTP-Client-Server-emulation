@@ -3,3 +3,6 @@ logs/*.log
 # Doxygen generated documentation
 docs/html/
 docs/latex/
+
+# Compiled Python files
+*.pyc
