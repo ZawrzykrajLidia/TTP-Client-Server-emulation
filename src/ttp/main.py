@@ -39,8 +39,9 @@ def start_ttp_server():
     
     Creates a TCP socket (IPv4) and binds it to the host and port defined 
     in the common configuration. The server runs in an infinite loop, accepting 
-    incoming connections, reading data up to the configured buffer size, 
-    logging the received messages, and sending a basic acknowledgment (ACK).
+    incoming connections, reading data up to the configured buffer size.
+    It parses incoming JSON payloads to identify login requests and securely 
+    issues X.509 certificates based on the provided public keys.
     """
     global ttp_private_key, ttp_public_key
 
