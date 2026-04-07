@@ -7,7 +7,7 @@
 
 ## @var TTP_HOST
 #  @brief the IP address of the TTP virtual machine.
-TTP_HOST = "192.168.209.128"
+TTP_HOST = "192.168.209.129"
 ## @var TTP_PORT
 #  @brief The port number on which the TTP server listens for incoming connections.
 TTP_PORT = 5000
