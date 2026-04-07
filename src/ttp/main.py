@@ -12,6 +12,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import socket
 from common.config import TTP_HOST, TTP_PORT, BUFFER_SIZE
 from common.logger import setup_logger
+from common.crypto_utils import generate_rsa_key_pair
 
 ## @var ttp_logger
 # @brief Logger instance for the TTP server.
@@ -19,6 +20,17 @@ from common.logger import setup_logger
 # into the log file with exact timestamps.
 ttp_logger = setup_logger("TTP_SERVER", "../../logs/ttp.log")
 ttp_logger.info("Starting TTP server...")
+
+## @var ttp_private_key
+# @brief The PEM-encoded RSA private key of the TTP.
+# @details Used to sign X.509 certificates for the Client and Server.
+ttp_private_key = None
+
+## @var ttp_public_key
+# @brief The PEM-encoded RSA public key of the TTP.
+# @details Distributed to the Client and Server for encrypting initial communication 
+# and verifying TTP's signatures.
+ttp_public_key = None
 
 def start_ttp_server():
     """!
@@ -29,6 +41,12 @@ def start_ttp_server():
     incoming connections, reading data up to the configured buffer size, 
     logging the received messages, and sending a basic acknowledgment (ACK).
     """
+    global ttp_private_key, ttp_public_key
+
+    ttp_logger.info("Generating RSA key pair for TTP...")
+    ttp_private_key, ttp_public_key = generate_rsa_key_pair()
+    ttp_logger.info("RSA key pair generated successfully.")
+
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sever_socket:
         sever_socket.bind((TTP_HOST, TTP_PORT))
         sever_socket.listen()
