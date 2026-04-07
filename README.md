@@ -8,12 +8,12 @@ The system implements a **real-life medical scenario**:
 - **Server (Hospital Database):** A secure server hosting electronic health records (EHR).
 - **TTP (National Health Identity Provider):** A centralized authority that authenticates both doctors and hospital servers.
 
-## Sytem Architecture
+## System Architecture
 The environment is distributed across a virtual network to emulate real-world conditions:
 
-- **VM 1 (Server):** Handels service requests and data transfer.
-- **VM 2 (TTP):** Manages registration, RSA public key cretificates, and session key generation.
-- **Physical PC (User):** Clinet aplication with a GUI for the doctor to interact with the system.
+- **VM 1 (Server):** Handles service requests and data transfer.
+- **VM 2 (TTP):** Manages registration, RSA public key certificates, and session key generation.
+- **Physical PC (User):** Client application with a GUI for the doctor to interact with the system.
 
 ## Project Structure
 - `/src/client`: Doctor's application (GUI).
