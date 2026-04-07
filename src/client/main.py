@@ -1,3 +1,10 @@
+## @package client.main
+# @brief Main executable script for the Doctor's Client application.
+#
+# This module initializes the Doctor's Client application, generates its cryptographic 
+#  keys, registers with the Trusted Third Party (TTP) to obtain an X.509 
+#  certificate, and handles communication with the Hospital Server.
+
 import sys
 import os
 import json
@@ -9,14 +16,35 @@ from common.logger import setup_logger
 
 from common.crypto_utils import generate_rsa_key_pair, generate_id
 
+## @var client_logger
+#  @brief Logger instance for the Doctor's Client application.
 client_logger = setup_logger("CLIENT", "../../logs/client.log")
 
+## @var client_private_key
+# @brief The PEM-encoded RSA private key of the Client.
 client_private_key = None
+
+## @var client_public_key
+# @brief The PEM-encoded RSA public key of the Client.
 client_public_key = None
+
+## @var client_id
+# @brief Unique identifier for the Client.
 client_id = None
+
+## @var client_cert
+# @brief The X.509 certificate issued to the Client by the TTP.
 client_cert = None
 
 def register_with_ttp():
+    """!
+    @brief Registers the Client with the TTP.
+
+    @detals This function generates an RSA key pair for the Client, creates a unique identifier.
+    It then constructs a JSON payload containing the action "login", 
+    the generated ID, and the public key, and sends it to the TTP server. 
+    Finally, it receives and stores the X.509 certificate issued by the TTP.
+    """
     global client_private_key, client_public_key, client_id, client_cert
 
     client_logger.info("Generating RSA key pair for Client...")
@@ -43,6 +71,15 @@ def register_with_ttp():
         client_logger.info("Received X.509 certificate from TTP")
 
 def send_to_server(data: bytes):
+    """!
+    @brief Sends data to the Hospital Server.
+    
+    @details Connects to the Hospital Server via TCP socket, sends the 
+    provided data, and waits for a response.
+    
+    @param data The data payload (bytes) to be sent to the server.
+    @return The response data (bytes) received from the server.
+    """
     client_logger.info(f"Connecting to Server at {SERVER_HOST}:{SERVER_PORT}...")
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client_socket:
         client_socket.connect((SERVER_HOST, SERVER_PORT))

@@ -22,12 +22,31 @@ from common.crypto_utils import generate_rsa_key_pair, generate_id
 server_logger = setup_logger("SERVER", "../../logs/server.log")
 server_logger.info("Starting server...")
 
+## @var server_private_key
+# @brief The PEM-encoded RSA private key of the Server.
 server_private_key = None
+
+## @var server_public_key
+# @brief The PEM-encoded RSA public key of the Server.
 server_public_key = None
+
+## @var server_id
+#  @brief The unique generated identifier for the Server.
 server_id = None
+
+## @var server_certificate
+#  @brief The X.509 certificate issued to the Server by the TTP.
 server_certificate = None
 
 def register_with_ttp():
+    """!
+    @brief Registers the Server with the TTP.
+
+    @details This function generates an RSA key pair and a unique ID for 
+    the Hospital Server. It constructs a JSON payload containing its login 
+    action, ID, and public key, sends it to the TTP, and saves the received 
+    X.509 certificate.
+    """
     global server_private_key, server_public_key, server_id, server_certificate
 
     server_logger.info("Generating RSA key pair for Server...")
@@ -59,7 +78,8 @@ def start_server():
     in the common configuration. The server runs in an infinite loop, accepting 
     incoming connections from Clients or the TTP, reading data up to the 
     configured buffer size, logging the received messages, and sending 
-    a basic acknowledgment (ACK).
+    a basic acknowledgment (ACK). Before starting the listening loop, it ensures
+    the server is registered with the TTP.
     """
     try:
         register_with_ttp()
