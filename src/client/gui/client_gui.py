@@ -90,8 +90,41 @@ class ClientFrame(tk.Frame):
     def __init__(self, master, controller):
         super().__init__(master)
         self.controller = controller
-        self.label=tk.Label(self, text="Client Interface")
-        self.label.pack()
+
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_columnconfigure(3, weight=1)
+
+        # request serivce - radiobutton, data transfer so entry
+        tk.Label(self, text="Select service").grid(row=0, column=0, padx=10, pady=10, columnspan=2)
+
+        self.service_buttons = []
+        selected_service = tk.StringVar()
+        radio_button_values = {
+            "Data transfer": "data_transfer",
+            "Web service": "web_service"
+        }
+
+        # Set a default value
+        selected_service.set("data_transfer")
+
+        row_num = 0
+        for (text, value) in radio_button_values.items():
+            rb = tk.Radiobutton(
+                self,
+                text=text,
+                variable=selected_service,
+                value=value,
+                indicatoron=0,
+                width=20
+            )
+            rb.grid(row=row_num, column=3, padx=10, pady=5, sticky="w")
+            self.service_buttons.append(rb)
+            row_num += 1
+
+        # status light for server and user auth
+        # text feild for data
+
 
 class MainApp(tk.Tk):
     def show_frame(self, frame):
