@@ -93,10 +93,10 @@ class ClientFrame(tk.Frame):
 
         self.grid_columnconfigure(0, weight=1)
         self.grid_columnconfigure(1, weight=1)
-        self.grid_columnconfigure(3, weight=1)
+        self.grid_columnconfigure(2, weight=1)
 
         # request serivce - radiobutton, data transfer so entry
-        tk.Label(self, text="Select service").grid(row=0, column=0, padx=10, pady=10, columnspan=2)
+        tk.Label(self, text="Select service").grid(row=0, column=0, padx=10, pady=10, columnspan=1)
 
         self.service_buttons = []
         selected_service = tk.StringVar()
@@ -121,6 +121,13 @@ class ClientFrame(tk.Frame):
             rb.grid(row=row_num, column=3, padx=10, pady=5, sticky="w")
             self.service_buttons.append(rb)
             row_num += 1
+
+        self.request_service_button=tk.Button(
+            self,
+            text="Request service",
+        )
+
+        self.request_service_button.grid(row=row_num, column=0, padx=10, pady=5, columnspan=3)
 
         # status light for server and user auth
         # text feild for data
