@@ -89,6 +89,15 @@ def send_to_server(data: bytes):
         client_logger.debug(f"Response from Server: {response.decode()}")
         return response
 
+def request_service(service_name):
+    payload = {
+        "action": "request_sevice",
+        "service": service_name,
+        "certificate": client_cert,
+        "client_id": client_id
+    }
+    response = send_to_server(json.dumps(payload.encode()))
+
 if __name__ == "__main__":
     client_logger.info("Starting Doctor's Client application...")
 

@@ -13,7 +13,11 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import socket
 from common.config import TTP_HOST, TTP_PORT, BUFFER_SIZE
 from common.logger import setup_logger
-from common.crypto_utils import generate_rsa_key_pair, issue_x509_certificate
+from common.crypto_utils import generate_rsa_key_pair, issue_x509_certificate, generate_aes_session_key, rsa_encrypt
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes
+import datetime
 
 ## @var ttp_logger
 # @brief Logger instance for the TTP server.
@@ -32,6 +36,95 @@ ttp_private_key = None
 # @details Distributed to the Client and Server for encrypting initial communication 
 # and verifying TTP's signatures.
 ttp_public_key = None
+
+## @var registered_clients
+# @brief Dictionary storing registered clients' certificates and public keys.
+registered_clients  = {}
+
+def verify_certificate(certificate_pem: bytes):
+    """!
+    @brief Verify the authenticity of a client's certificate.
+
+    @details This function checks if the provided certificate was issued by the ttp, is valid and not expired.
+    
+    @param certificate_pem The X.509 certificate in the PEM format.
+    @return True if valid, False otherwise.
+    """
+    try:
+        cert = x509.load_pem_x509_certificate(certificate_pem)
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+
+        if cert.not_valid_before_utc > now:
+            ttp_logger.warning("Certificate is expired or not yet valid")
+            return False
+        
+        if cert.not_valid_after_utc < now:
+            ttp_logger.warning("Certificate is expired")
+            return False
+
+        issuer_cn = cert.issuer.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value
+        if issuer_cn != "National Health Identity Provider (TTP)":
+            ttp_logger.warning("Certificate issuer is not trusted")
+            return False
+        
+        try:
+            ttp_public_key_obj = serialization.load_pem_public_key(ttp_public_key)
+            ttp_public_key_obj.verify(cert.signature, cert.tbs_certificate_bytes, hashes.SHA256())
+            ttp_logger.info("Certificat signature verified successfully")
+            return True
+
+        except Exception as e:
+            ttp_logger.error(f"Certificate signature verification failed: {e}")
+            return False
+
+    except Exception as e:
+        ttp_logger.error(f"Failed to load certificate: {e}")
+        return False
+
+def extract_client_id(certificate_pem: bytes):
+    """!
+    @brief Extracts the client ID (CN) from a certificate.
+
+    @param certificate_pem The X.509 certificate in PEM format.
+    @return The client's ID (CN) or None if extraction fails.
+    """
+    try:
+        cert = x509.load_pem_x509_certificate(certificate_pem)
+        client_id = cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value
+        ttp_logger.info(f"Extracted client ID from certificate: {client_id}")
+        return client_id
+    except Exception as e:
+        ttp_logger.error(f"Failed to extract client ID from certificate: {e}")
+        return None
+
+def validate_client(client_certificate, server_public_key):
+    """!
+    @brief Validates a client during service request.
+    
+    @param client_certififcate The client's X.509 certificate in PEM format.
+    @param server_public_key The Server's public key in PEM format.
+    @return A dictionary containing the authentication status and encrypted session keys if authenticated.
+    """
+    if verify_certificate(client_certificate):
+        client_id = extract_client_id(client_certificate)
+        if client_id in registered_clients:
+            session_key = generate_aes_session_key()
+
+            client_public_key = registered_clients[client_id]["public_key"]
+            encrypted_session_key_for_client = rsa_encrypt(client_public_key, session_key)
+            encrypted_session_key_for_server = rsa_encrypt(server_public_key, session_key)
+
+            ttp_logger.info(f"Client {client_id} authenticated successfully. Session key generated and encrypted for client and server.")
+            
+            return {
+                "status": "authenticated",
+                "session_key_client": encrypted_session_key_for_client.hex(),
+                "session_key_server": encrypted_session_key_for_server.hex(),
+                "client_id": client_id
+            }
+    ttp_logger.warning("Client authentication failed. Invalid certificate.")
+    return {"status": "rejected"}
 
 def start_ttp_server():
     """!
@@ -71,6 +164,13 @@ def start_ttp_server():
                         requester_id = payload.get("id")
                         requester_public_key = payload.get("public_key").encode("utf-8")
 
+                        registered_clients[requester_id] = {
+                            "public_key": requester_public_key,
+                            "registered_at": datetime.datetime.now()
+                        }
+
+                        ttp_logger.info(f"Registered new client: {requester_id}")
+
                         ttp_logger.info(f"Issuing certificate for ID: {requester_id}")
 
                         certificate = issue_x509_certificate(
@@ -82,6 +182,16 @@ def start_ttp_server():
 
                         conn.sendall(certificate)
                         ttp_logger.info(f"Certificate issued and sent to {requester_id}")
+
+                    elif payload.get("action") == "validate_client":
+                        client_cert = payload.get("client_certificate").encode("utf-8")
+                        server_id = payload.get("server_id")
+                        server_public_key = payload.get("server_public_key").encode("utf-8")
+
+                        validation_result = validate_client(client_cert, server_public_key)
+                        conn.sendall(json.dumps(validation_result).encode("utf-8"))
+                        ttp_logger.info(f"Validation result sent to {server_id}")
+
                     else:
                         ttp_logger.warning(f"Unknown action received: {payload.get('action')}")
                         conn.sendall(b"Error: Unknown action")
