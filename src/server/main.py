@@ -70,6 +70,49 @@ def register_with_ttp():
 
         server_logger.info("Received X.509 certificate from TTP")
 
+def query_ttp(query_payload):
+    """!
+    @brief Sends a query to the TTP and returns the response.
+
+    @details This function connects to the TTP server, sends a JSON-encoded
+    query payload, and waits for the response.
+
+    @param query_payload A dictionary containing the query parameters to be sent to the TTP.
+    @return The response received from the TTP, decoded from bytes to a string.
+    """
+    server_logger.info(f"Querying TTP with payload: {query_payload}")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client_socket:
+        client_socket.connect((TTP_HOST, TTP_PORT))
+        client_socket.sendall(json.dumps(query_payload).encode("utf-8"))
+        response = client_socket.recv(BUFFER_SIZE)
+    return response
+
+def handle_clinet_request(request_data):
+    """!
+    @brief Handles a client request by validating the client's certificate.
+
+    @details This function extracts the client's certificate from the request data
+    and sends a validation request to the TTP. It then processes the TTP's response
+    to determine if the client is authenticated.
+
+    @param request_data A dictionary containing the client's request data, including the certificate.
+    @return A dictionary containing the result of the authentication process, including any session key if authenticated.
+    """
+    client_cert = request_data["certificate"]
+
+    validation_payload = {
+        "action": "validate_client",
+        "client_certificate" : client_cert,
+        "server_id": server_id
+    }
+
+    ttp_response = query_ttp(validation_payload)
+
+    if ttp_response["status"] == "authenticated":
+        session_key = ttp_response["session_key"]
+    else:
+        return {"error": "Client authentication failed"}
+
 def start_server():
     """!
     @brief Starts the Server socket and enters the main listening loop.
