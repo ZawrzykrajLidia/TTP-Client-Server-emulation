@@ -11,9 +11,10 @@ import os
 import json
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import socket
-from common.config import SERVER_HOST, SERVER_PORT, BUFFER_SIZE, TTP_HOST, TTP_PORT
+from common.config import SERVER_PORT, BUFFER_SIZE, TTP_PORT, DISCOVERY_TTP_PORT
 from common.logger import setup_logger
 from common.crypto_utils import generate_rsa_key_pair, generate_id
+from common.network_utils import start_discovery_responder, discover_service
 
 ## @var server_logger
 #  @brief Logger instance for the Hospital Server application.
@@ -60,9 +61,15 @@ def register_with_ttp():
         "public_key": server_public_key.decode("utf-8")
     }
 
-    server_logger.info(f"Connecting to TTP at {TTP_HOST}:{TTP_PORT} for registration...")
+    server_logger.info(f"Discovering TTP service...")
+    ttp_ip = discover_service("TTP", DISCOVERY_TTP_PORT, server_logger)
+    
+    if ttp_ip is None:
+        raise ConnectionRefusedError("Could not discover TTP service")
+    
+    server_logger.info(f"Connecting to TTP at {ttp_ip}:{TTP_PORT} for registration...")
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client_socket:
-        client_socket.connect((TTP_HOST, TTP_PORT))
+        client_socket.connect((ttp_ip, TTP_PORT))
         client_socket.sendall(json.dumps(payload).encode("utf-8"))
         
         response = client_socket.recv(BUFFER_SIZE)
@@ -74,15 +81,21 @@ def query_ttp(query_payload):
     """!
     @brief Sends a query to the TTP and returns the response.
 
-    @details This function connects to the TTP server, sends a JSON-encoded
+    @details This function discovers the TTP service, connects to it, sends a JSON-encoded
     query payload, and waits for the response.
 
     @param query_payload A dictionary containing the query parameters to be sent to the TTP.
     @return The response received from the TTP, decoded from bytes to a string.
     """
     server_logger.info(f"Querying TTP with payload: {query_payload}")
+    ttp_ip = discover_service("TTP", DISCOVERY_TTP_PORT, server_logger)
+    
+    if ttp_ip is None:
+        server_logger.error("Could not discover TTP service for query")
+        return None
+    
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client_socket:
-        client_socket.connect((TTP_HOST, TTP_PORT))
+        client_socket.connect((ttp_ip, TTP_PORT))
         client_socket.sendall(json.dumps(query_payload).encode("utf-8"))
         response = client_socket.recv(BUFFER_SIZE)
     return response
@@ -130,11 +143,13 @@ def start_server():
         server_logger.error(f"Failed to register with TTP. Details: {e}")
         return
 
+    # Start UDP discovery responder
+    start_discovery_responder(5003, "SERVER", server_logger)
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sever_socket:
-        sever_socket.bind((SERVER_HOST, SERVER_PORT))
+        sever_socket.bind(("0.0.0.0", SERVER_PORT))
         sever_socket.listen()
-        server_logger.info(f"Server listening on {SERVER_HOST}:{SERVER_PORT}")
+        server_logger.info(f"Server listening on 0.0.0.0:{SERVER_PORT}")
 
         while True:
             conn, addr = sever_socket.accept()

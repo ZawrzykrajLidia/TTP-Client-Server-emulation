@@ -11,9 +11,9 @@ import json
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 import socket
-from common.config import TTP_HOST, TTP_PORT, SERVER_HOST, SERVER_PORT, BUFFER_SIZE
+from common.config import TTP_PORT, SERVER_PORT, BUFFER_SIZE, DISCOVERY_TTP_PORT, DISCOVERY_SERVER_PORT
 from common.logger import setup_logger
-
+from common.network_utils import discover_service
 from common.crypto_utils import generate_rsa_key_pair, generate_id
 
 ## @var client_logger
@@ -60,9 +60,15 @@ def register_with_ttp():
 
     data_to_send = json.dumps(payload).encode("utf-8")
 
-    client_logger.info(f"Connecting to TTP at {TTP_HOST}:{TTP_PORT} for registration...")
+    client_logger.info(f"Discovering TTP service...")
+    ttp_ip = discover_service("TTP", DISCOVERY_TTP_PORT, client_logger)
+    
+    if ttp_ip is None:
+        raise ConnectionRefusedError("Could not discover TTP service")
+    
+    client_logger.info(f"Connecting to TTP at {ttp_ip}:{TTP_PORT} for registration...")
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client_socket:
-        client_socket.connect((TTP_HOST, TTP_PORT))
+        client_socket.connect((ttp_ip, TTP_PORT))
         client_socket.sendall(data_to_send)
         
         response = client_socket.recv(BUFFER_SIZE)
@@ -74,15 +80,22 @@ def send_to_server(data: bytes):
     """!
     @brief Sends data to the Hospital Server.
     
-    @details Connects to the Hospital Server via TCP socket, sends the 
-    provided data, and waits for a response.
+    @details Discovers the Hospital Server via UDP broadcast, connects to it via TCP socket,
+    sends the provided data, and waits for a response.
     
     @param data The data payload (bytes) to be sent to the server.
     @return The response data (bytes) received from the server.
     """
-    client_logger.info(f"Connecting to Server at {SERVER_HOST}:{SERVER_PORT}...")
+    client_logger.info(f"Discovering Server service...")
+    server_ip = discover_service("SERVER", DISCOVERY_SERVER_PORT, client_logger)
+    
+    if server_ip is None:
+        client_logger.error("Could not discover Server service")
+        return None
+    
+    client_logger.info(f"Connecting to Server at {server_ip}:{SERVER_PORT}...")
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client_socket:
-        client_socket.connect((SERVER_HOST, SERVER_PORT))
+        client_socket.connect((server_ip, SERVER_PORT))
         client_socket.sendall(data)
         
         response = client_socket.recv(BUFFER_SIZE)

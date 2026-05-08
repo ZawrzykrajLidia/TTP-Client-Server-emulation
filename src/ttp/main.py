@@ -11,9 +11,10 @@ import os
 import json
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import socket
-from common.config import TTP_HOST, TTP_PORT, BUFFER_SIZE
+from common.config import TTP_PORT, BUFFER_SIZE
 from common.logger import setup_logger
 from common.crypto_utils import generate_rsa_key_pair, issue_x509_certificate, generate_aes_session_key, rsa_encrypt
+from common.network_utils import start_discovery_responder
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives import hashes
@@ -142,10 +143,13 @@ def start_ttp_server():
     ttp_private_key, ttp_public_key = generate_rsa_key_pair()
     ttp_logger.info("RSA key pair generated successfully.")
 
+    # Start UDP discovery responder
+    start_discovery_responder(5002, "TTP", ttp_logger)
+
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sever_socket:
-        sever_socket.bind((TTP_HOST, TTP_PORT))
+        sever_socket.bind(("0.0.0.0", TTP_PORT))
         sever_socket.listen()
-        ttp_logger.info(f"TTP server listening on {TTP_HOST}:{TTP_PORT}")
+        ttp_logger.info(f"TTP server listening on 0.0.0.0:{TTP_PORT}")
 
         while True:
             conn, addr = sever_socket.accept()
