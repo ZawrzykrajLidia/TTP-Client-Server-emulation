@@ -93,7 +93,7 @@ def discover_service(identifier: str, port: int, logger=None) -> Optional[str]:
         if logger:
             logger.info(f"Broadcasting discovery request for '{identifier}' on port {port}")
         
-        sock.sendto(broadcast_message, ("<broadcast>", port))
+        sock.sendto(broadcast_message, ("255.255.255.255", port))
         
         try:
             response, addr = sock.recvfrom(DISCOVERY_BUFFER_SIZE)
